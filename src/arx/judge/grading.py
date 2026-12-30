@@ -712,7 +712,7 @@ def pack_result(result: dict) -> bytes:
         kept = essential_reward(reward)
         note = (
             f"(the grade's reward had {len(reward)} keys, too many to return; only"
-            f" {', '.join(sorted(kept)) or 'none'} were kept)"
+            f" {len(kept)} essential keys were kept)"
         )
         smaller = {
             **result,
@@ -721,11 +721,22 @@ def pack_result(result: dict) -> bytes:
             "shown_text": f"{note}\n{shown[:2000]}",
         }
         packed = encode(smaller)
+        if len(packed) > PACKED_RESULT_BYTES:
+            # Drop diagnostics before giving up on a grade. Losing even one gate can
+            # change whether the submission passes.
+            packed = encode({**smaller, "log_tail": "", "shown_text": note})
+        if len(packed) > PACKED_RESULT_BYTES:
+            packed = encode(
+                {
+                    "error": "Essential reward keys exceed the inline grade size limit",
+                    "attempt": result.get("attempt"),
+                }
+            )
     return packed
 
 
 def essential_reward(reward: dict) -> dict:
-    """The keys of a reward the judge scores and selects with: valid, the public and private
+    """The keys of a reward the judge scores and selects with: valid, gates, the public and private
     scores (ARX_JUDGE_PUBLIC_KEY, ARX_JUDGE_PRIVATE_KEY, by default public and private) and a
     plain reward.txt's reward."""
     names = {
@@ -734,7 +745,7 @@ def essential_reward(reward: dict) -> dict:
         os.environ.get("ARX_JUDGE_PUBLIC_KEY", "public"),
         os.environ.get("ARX_JUDGE_PRIVATE_KEY", "private"),
     }
-    return {key: value for key, value in reward.items() if key in names}
+    return {key: value for key, value in reward.items() if key in names or key.startswith("gate_")}
 
 
 def unpack_result(data: bytes | dict) -> dict:

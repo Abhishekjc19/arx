@@ -515,3 +515,21 @@ def test_a_modal_judge_passes_its_queue_setting_to_its_server_only_when_set(
 
     modal_app, _ = import_modal_app(monkeypatch, {**settings, "ARX_JUDGE_QUEUE": "0"})
     assert modal_app.SETTINGS["ARX_JUDGE_QUEUE"] == "0"
+
+
+def test_modal_grade_keeps_custom_score_keys_when_trimming_a_reward(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from arx.judge.grading import pack_result, unpack_result
+
+    table = '\npublic_key = "dev_loss"\nprivate_key = "held_out_loss"\n'
+    monkeypatch.delenv("ARX_JUDGE_PRIVATE_KEY", raising=False)
+    settings = deploy_settings(tmp_path, monkeypatch, table)
+    modal_app, _ = import_modal_app(monkeypatch, settings)
+    assert modal_app.grading_env["ARX_JUDGE_PRIVATE_KEY"] == "held_out_loss"
+
+    scores = {"valid": 1, "dev_loss": 0.2, "held_out_loss": 0.3}
+    reward = {**scores, **{f"phase_{i}": i for i in range(3000)}}
+    result = unpack_result(pack_result({"reward": reward}))
+    assert result["reward"] == scores
+    assert "held_out_loss" not in result["shown_text"]

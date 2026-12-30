@@ -159,6 +159,7 @@ def _deployed_judge(task: Task, settings: Settings, app_name: str) -> dict:
         "ARX_JUDGE_APP": app_name,
         "ARX_JUDGE_SECRET": app_name,
         "ARX_JUDGE_PUBLIC_KEY": task.judge.public_key,
+        "ARX_JUDGE_PRIVATE_KEY": task.judge.private_key,
         "ARX_JUDGE_SCORED": "0" if task.judge.final == "none" else "1",
         "ARX_JUDGE_SHOWN_KEYS": json.dumps(list(task.judge.shown_keys)),
         "ARX_JUDGE_MAX_PARALLEL": str(task.judge.max_parallel),

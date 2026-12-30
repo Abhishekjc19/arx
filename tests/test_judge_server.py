@@ -412,6 +412,51 @@ def test_a_reward_too_large_to_return_keeps_its_scores_and_says_so() -> None:
     assert "803 keys, too many to return" in unpacked["shown_text"]
 
 
+@pytest.mark.parametrize("agreement", [0, 1])
+def test_trimming_a_reward_preserves_gate_decisions(agreement: int) -> None:
+    from arx.judge.grading import PACKED_RESULT_BYTES, pack_result, unpack_result
+    from arx.results import passed
+
+    scores = {
+        "valid": 1,
+        "public": 2.5,
+        "private": 2.4,
+        "gate_build": 1,
+        "gate_agreement": agreement,
+    }
+    reward = {**scores, **{f"phase_{i}": i for i in range(3000)}}
+    packed = pack_result({"reward": reward})
+    kept = unpack_result(packed)["reward"]
+    assert len(packed) <= PACKED_RESULT_BYTES
+    assert passed({"status": "scored", "reward": kept}) == bool(agreement)
+    assert kept == scores
+
+
+def test_oversized_gates_return_a_grading_error_with_the_attempt() -> None:
+    from arx.judge.grading import PACKED_RESULT_BYTES, pack_result, unpack_result
+
+    reward = {"valid": 1, **{f"gate_{i}": i for i in range(3000)}}
+    packed = pack_result({"reward": reward, "attempt": "abcdef012345"})
+    result = unpack_result(packed)
+    assert len(packed) <= PACKED_RESULT_BYTES
+    assert result["attempt"] == "abcdef012345"
+    assert "error" in result
+    assert "reward" not in result
+
+
+def test_gates_take_priority_over_a_long_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    import random
+
+    from arx.judge import grading
+
+    monkeypatch.setattr(grading, "PACKED_RESULT_BYTES", 500)
+    scores = {"valid": 1, "public": 2, "private": 3, "gate_build": 0}
+    log = random.Random(0).randbytes(500).hex()
+    packed = grading.pack_result({"reward": scores, "log_tail": log})
+    assert len(packed) <= grading.PACKED_RESULT_BYTES
+    assert grading.unpack_result(packed)["reward"] == scores
+
+
 class NoFiniteScoreGrader(FakeGrader):
     """As FakeGrader, but its score came out not finite, so the reward holds only valid."""
 
