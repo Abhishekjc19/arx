@@ -93,9 +93,12 @@ def final_submission(records: list[dict], judge: JudgeConfig) -> dict | None:
     if judge.final == "last":
         return candidates[-1]
 
+    # A scored submission can still fail a gate. Apply the same eligibility rule as
+    # choose and the leaderboard when ranking, including the designated fallback.
     sign = 1.0 if judge.higher_is_better else -1.0
     return max(
-        candidates,
+        (record for record in candidates if passed(record)),
+        default=None,
         key=lambda record: (sign * record["reward"][key], -int(record["id"][1:])),
     )
 

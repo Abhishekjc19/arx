@@ -44,6 +44,32 @@ def test_best_private_ranks_on_the_private_score() -> None:
     assert final_submission(records, lowest_private)["id"] == "s0002"
 
 
+def test_best_scores_skip_failed_gates_but_keep_the_scored_count() -> None:
+    failed = scored("s0001", 9.0, 9.0)
+    failed["reward"].update(valid=1, gate_build=1, gate_agreement=0)
+    records = [failed, scored("s0002", 3.0, 2.0), scored("s0003", 2.0, 4.0)]
+
+    for rule, expected in (
+        ("best-public", "s0002"),
+        ("best-private", "s0003"),
+        ("designated", "s0002"),
+    ):
+        judge = JudgeConfig(final=rule)
+        summary = summarize(records, judge)
+        assert summary["scored"] == 3
+        assert summary["final_id"] == expected
+        assert final_submission([failed], judge) is None
+
+
+def test_best_loss_skips_a_failed_gate_without_changing_last_or_tie_breaking() -> None:
+    failed = scored("s0003", 0.0, 0.0)
+    failed["reward"]["gate_accuracy"] = 0
+    records = [scored("s0001", 0.4, 0.6), scored("s0002", 0.4, 0.2), failed]
+
+    assert final_submission(records, JudgeConfig(higher_is_better=False))["id"] == "s0001"
+    assert final_submission(records, JudgeConfig(final="last")) is failed
+
+
 def test_designated_is_the_last_choice_and_falls_back_to_best_public() -> None:
     records = [scored("s0001", 1.0, 0.9), scored("s0002", 3.0, 1.0), scored("s0003", 2.0, 2.0)]
     designated = JudgeConfig(final="designated")

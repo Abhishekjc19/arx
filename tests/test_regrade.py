@@ -119,6 +119,17 @@ def test_regrade_asks_for_what_final_grades_still_lacks_of_the_final_submission(
     assert result["summary"]["final_grades_pending"] == 3
 
 
+def test_regrade_targets_the_best_passing_submission(judge_with: JudgeWith) -> None:
+    records = [submission("s0001", 9.0, 9.0), submission("s0002", 3.0, 2.0)]
+    records[0]["reward"]["gate_agreement"] = 0
+    judge = judge_with(FakeJudge(records, [], []), JudgeConfig(final_grades=3))
+
+    result = regrade_run("r1", SimpleNamespace())
+
+    assert judge.asked == [("s0002", 2)]
+    assert result["summary"]["final_id"] == "s0002"
+
+
 def test_regrade_does_nothing_for_a_task_of_one_grade_unless_told(judge_with: JudgeWith) -> None:
     records = [submission("s0001", 1.0, 0.9)]
     judge = judge_with(FakeJudge(records, [], [0.8, 0.7]), JudgeConfig())
